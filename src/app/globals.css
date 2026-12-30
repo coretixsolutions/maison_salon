@@ -1,0 +1,285 @@
+@import "tailwindcss" source(none);
+
+/* Scan only application source. The installed skills folder is not app code. */
+@source "../**/*.{ts,tsx,mdx}";
+
+/* ==========================================================================
+   MAISON SALON — Design tokens
+   Palette, typography and motion values are defined once here.
+   Brand name is a working placeholder (see src/lib/site-config.ts).
+   ========================================================================== */
+
+@theme inline {
+  /* Palette — locked creative direction */
+  --color-ivory: #f7f3ed;
+  --color-champagne: #e8dccb;
+  --color-gold: #ad916b;
+  --color-gold-ink: #6f5638;
+  --color-taupe: #b7a897;
+  --color-espresso: #493a30;
+  --color-obsidian: #211c19;
+
+  /* Semantic aliases */
+  --color-canvas: var(--color-ivory);
+  --color-surface: #fffdf9;
+  --color-ink: var(--color-obsidian);
+  --color-ink-soft: var(--color-espresso);
+  --color-ink-muted: #7a6c61;
+  --color-accent: var(--color-gold);
+  --color-line: rgb(73 58 48 / 0.14);
+  --color-line-strong: rgb(73 58 48 / 0.28);
+
+  /* Typography */
+  --font-display: var(--font-cormorant), "Cormorant Garamond", "Times New Roman", Georgia, serif;
+  --font-sans: var(--font-manrope), "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Motion */
+  --ease-silk: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sharp: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Radii — restrained, editorial */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Shadow */
+  --shadow-soft: 0 1px 2px rgb(33 28 25 / 0.04), 0 12px 32px -12px rgb(33 28 25 / 0.16);
+  --shadow-lift: 0 2px 4px rgb(33 28 25 / 0.05), 0 24px 64px -20px rgb(33 28 25 / 0.28);
+
+  /* Breakpoints — matches Tailwind defaults, listed for reference:
+     sm 40rem (640) · md 48rem (768) · lg 64rem (1024) · xl 80rem (1280) · 2xl 96rem (1536) */
+
+  /* Spacing — vertical section rhythm */
+  --spacing-section: clamp(5rem, 10vw, 9rem);
+  --spacing-gutter: 1.25rem;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Layering — single source for z-index */
+  --z-base: 0;
+  --z-raised: 10;
+  --z-sticky: 30;
+  --z-header: 40;
+  --z-overlay: 60;
+  --z-modal: 70;
+  --z-toast: 80;
+  --z-intro: 90;
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.65;
+    font-feature-settings: "ss01" on, "cv11" on;
+    overflow-x: clip;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    transition-property: color, background-color, border-color, text-decoration-color, opacity, box-shadow;
+    transition-duration: 220ms;
+    transition-timing-function: var(--ease-silk);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-ivory);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  img, video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* ==========================================================================
+   Shared utilities
+   ========================================================================== */
+
+@utility section-pad {
+  padding-block: var(--spacing-section);
+}
+
+@utility container-editorial {
+  width: 100%;
+  margin-inline: auto;
+  max-width: 88rem;
+  padding-inline: 1.25rem;
+
+  @media (width >= 768px) {
+    padding-inline: 2.5rem;
+  }
+
+  @media (width >= 1280px) {
+    padding-inline: 4rem;
+  }
+}
+
+@utility hairline {
+  border-color: var(--color-line);
+}
+
+@utility eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+@utility glass-panel {
+  background: rgb(247 243 237 / 0.86);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid rgb(255 253 249 / 0.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    0 18px 48px -24px rgb(33 28 25 / 0.35);
+}
+
+@utility glass-dark {
+  background: rgb(33 28 25 / 0.52);
+  backdrop-filter: blur(22px) saturate(1.3);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  border: 1px solid rgb(232 220 203 / 0.16);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+@utility h-display-xl {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(3rem, 9vw, 8.5rem);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+}
+
+@utility h-display-lg {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(2.4rem, 5.6vw, 5.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+}
+
+@utility h-display-md {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.9rem, 3.6vw, 3.25rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+
+@utility prose-editorial {
+  max-width: 65ch;
+  color: var(--color-ink-soft);
+  line-height: 1.75;
+}
+
+/* Subtle film grain — used on dark cinematic surfaces */
+@utility grain {
+  position: relative;
+  isolation: isolate;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.055;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+  }
+}
+
+/* Text reveal mask helpers (ink / silk reveals) */
+@utility ink-reveal {
+  background-image: linear-gradient(
+    to right,
+    var(--color-ink) 0%,
+    var(--color-ink) var(--reveal, 0%),
+    transparent var(--reveal, 0%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Thin gold rule */
+@utility rule-gold {
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--color-gold) 18%,
+    var(--color-gold) 82%,
+    transparent
+  );
+}
+
+/* ==========================================================================
+   Reduced motion — global safety net
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Smooth anchor scrolling (reduced motion keeps auto above). */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
