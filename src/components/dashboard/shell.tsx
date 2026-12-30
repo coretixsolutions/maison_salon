@@ -407,6 +407,34 @@ function Console({ children }: { children: ReactNode }) {
                   <X aria-hidden="true" className="size-4" />
                 </button>
               </div>
+              <div className="px-3 pb-2 pt-3">
+                <p className="eyebrow px-1 pb-1 text-[9px] text-gold-ink">Switch role</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {DEMO_ROLES.map((r) => {
+                    const active = role === r;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => {
+                          setRole(r);
+                          setDrawerOpen(false);
+                          toast({ title: `Now viewing as ${ROLE_INFO[r].label}`, description: "The dashboard view changed for this role." });
+                        }}
+                        aria-pressed={active}
+                        className={cn(
+                          "inline-flex h-8 items-center rounded-pill border px-3 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
+                          active
+                            ? "border-obsidian bg-obsidian text-ivory"
+                            : "border-line bg-surface text-ink-soft hover:bg-champagne hover:text-ink",
+                        )}
+                      >
+                        {ROLE_INFO[r].label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="flex-1 overflow-y-auto p-3">{navList(() => setDrawerOpen(false))}</div>
             </motion.nav>
           </motion.div>
@@ -461,6 +489,31 @@ function Console({ children }: { children: ReactNode }) {
                 className="h-10 w-56 rounded-pill border border-line bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 lg:w-64"
               />
             </form>
+
+            <div className="hidden items-center gap-1.5 sm:flex" aria-label="Switch demo role">
+              {DEMO_ROLES.map((r) => {
+                const active = role === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      setRole(r);
+                      toast({ title: `Now viewing as ${ROLE_INFO[r].label}`, description: "The dashboard view changed for this role." });
+                    }}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex h-9 items-center rounded-pill border px-3 text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
+                      active
+                        ? "border-obsidian bg-obsidian text-ivory"
+                        : "border-line bg-surface text-ink-soft hover:bg-champagne hover:text-ink",
+                    )}
+                  >
+                    {ROLE_INFO[r].label}
+                  </button>
+                );
+              })}
+            </div>
 
             {/* Notifications */}
             <div ref={notifRef} className="relative">

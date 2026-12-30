@@ -3,6 +3,8 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useMounted } from "@/hooks/use-safe-motion";
 import { motionTokens, springs } from "@/lib/motion-tokens";
 import { zIndex } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
@@ -36,6 +38,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
   const reduce = useReducedMotion();
+  const mounted = useMounted();
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
@@ -87,7 +90,9 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     };
   }, [open, onKeyDown]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -118,7 +123,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
             aria-describedby={description ? descriptionId : undefined}
             tabIndex={-1}
             className={cn(
-              "relative w-full overflow-hidden rounded-lg border border-line bg-ivory shadow-lift outline-none",
+              "relative flex w-full max-h-[calc(100vh-2rem)] flex-col overflow-hidden rounded-lg border border-line bg-ivory shadow-lift outline-none sm:max-h-[calc(100vh-3rem)]",
               sizeMap[size],
             )}
             initial={
@@ -154,7 +159,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
                 <X aria-hidden="true" className="size-4" />
               </button>
             </div>
-            <div className="max-h-[65vh] overflow-y-auto px-6 py-6 sm:px-8">{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8">{children}</div>
             {footer && (
               <div className="flex flex-col-reverse gap-3 border-t border-line bg-champagne/35 px-6 py-5 sm:flex-row sm:justify-end sm:px-8">
                 {footer}
@@ -163,6 +168,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

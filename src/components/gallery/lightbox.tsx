@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type TouchEvent } from "react";
+import { createPortal } from "react-dom";
+import { useMounted } from "@/hooks/use-safe-motion";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
@@ -33,6 +35,7 @@ export function GalleryLightbox({ state, onClose, onNavigate }: LightboxProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const touchStartX = useRef<number | null>(null);
+  const mounted = useMounted();
   const open = Boolean(state);
   const items = state?.items ?? [];
   const index = state ? wrapIndex(state.index, items.length) : 0;
@@ -111,7 +114,9 @@ export function GalleryLightbox({ state, onClose, onNavigate }: LightboxProps) {
     if (Math.abs(delta) > 48) go(delta < 0 ? 1 : -1);
   };
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && item && (
         <motion.div
@@ -197,6 +202,7 @@ export function GalleryLightbox({ state, onClose, onNavigate }: LightboxProps) {
           </div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
