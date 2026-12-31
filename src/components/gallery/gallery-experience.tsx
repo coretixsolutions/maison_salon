@@ -49,14 +49,15 @@ export function GalleryExperience({ items }: { items: GalleryItem[] }) {
     [items],
   );
 
-  // Device capability check: 3D only for desktop-class devices without reduced motion.
+  // Device capability check: use 3D when WebGL is available and motion is allowed.
   useEffect(() => {
     const probe = () => {
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const small = window.matchMedia("(max-width: 767px)").matches;
       const cores = typeof navigator !== "undefined" ? (navigator.hardwareConcurrency ?? 4) : 4;
       let webgl = false;
-      if (!reduceMotion && !small && cores >= 4) {
+      // Allow 3D on mobile too when WebGL is available; keep static only for reduced motion or no WebGL.
+      if (!reduceMotion && cores >= 2) {
         try {
           const canvas = document.createElement("canvas");
           webgl = Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
@@ -64,6 +65,8 @@ export function GalleryExperience({ items }: { items: GalleryItem[] }) {
           webgl = false;
         }
       }
+      // On very small screens without enough cores, prefer the static rail.
+      if (small && cores < 4) webgl = false;
       setMode(webgl ? "3d" : "static");
     };
     const id = requestAnimationFrame(probe);

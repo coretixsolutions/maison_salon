@@ -71,7 +71,7 @@ export function BookingWizard() {
   const mounted = useMounted();
 
   const [step, setStep] = useState(0);
-  const [serviceId, setServiceId] = useState<string>("");
+  const [serviceIds, setServiceIds] = useState<string[]>([]);
   const [addOnIds, setAddOnIds] = useState<string[]>([]);
   const [stylistChoice, setStylistChoice] = useState<string>("any");
   const [dateISO, setDateISO] = useState<string>("");
@@ -118,7 +118,7 @@ export function BookingWizard() {
         nextStylist = "any";
       }
     }
-    if (nextService) setServiceId(nextService);
+    if (nextService) setServiceIds([nextService]);
     if (nextStylist !== "any") setStylistChoice(nextStylist);
     if (notes.length > 0) setPreselectNote(notes.join(" "));
     }, 0);
@@ -127,22 +127,25 @@ export function BookingWizard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
-  const service = services.find((s) => s.id === serviceId) ?? null;
+  const selectedServices = useMemo(() => services.filter((s) => serviceIds.includes(s.id)), [serviceIds, services]);
+  const hasService = selectedServices.length > 0;
   const compatibleAddOns = useMemo(
     () =>
-      service
+      hasService
         ? addOns.filter(
-            (a) => a.appliesTo === "all" || (a.appliesTo as string[]).includes(service.id),
+            (a) =>
+              a.appliesTo === "all" ||
+              (a.appliesTo as string[]).some((id) => serviceIds.includes(id)),
           )
         : [],
-    [service, addOns],
+    [hasService, addOns, serviceIds],
   );
   const eligibleStylists = useMemo(
-    () => (service ? getEligibleStylists([service.id], stylists, services) : []),
-    [service, stylists, services],
+    () => (hasService ? getEligibleStylists(serviceIds, stylists, services) : []),
+    [hasService, serviceIds, stylists, services],
   );
-  const durationMin = service ? totalDuration([service.id], services, addOnIds, addOns) : 0;
-  const price = service ? totalPrice([service.id], services, addOnIds, addOns) : 0;
+  const durationMin = hasService ? totalDuration(serviceIds, services, addOnIds, addOns) : 0;
+  const price = hasService ? totalPrice(serviceIds, services, addOnIds, addOns) : 0;
 
   const stylistForSlots = useMemo(() => {
     if (stylistChoice !== "any") return stylistChoice;
@@ -151,13 +154,13 @@ export function BookingWizard() {
 
   /* --------------------------- Available dates -------------------------- */
   const availableDates = useMemo(() => {
-    if (!service || !hydrated) return new Set<string>();
+    if (!hasService || !hydrated) return new Set<string>();
     const list = getAvailableDates({
       stylistId: stylistForSlots,
       durationMin,
       bookings: data.bookings,
       stylists,
-      serviceIds: [service.id],
+      serviceIds,
       services,
       slotStepMinutes,
       bufferMinutes,
@@ -169,17 +172,17 @@ export function BookingWizard() {
       now,
     });
     return new Set(list);
-  }, [service, hydrated, stylistForSlots, durationMin, data.bookings, stylists, services, slotStepMinutes, bufferMinutes, breaks, leave, hours, leadDays, today, now]);
+  }, [hasService, hydrated, stylistForSlots, durationMin, data.bookings, stylists, services, slotStepMinutes, bufferMinutes, breaks, leave, hours, leadDays, today, now, serviceIds]);
 
   const slots = useMemo(() => {
-    if (!service || !dateISO || !hydrated) return [];
+    if (!hasService || !dateISO || !hydrated) return [];
     return getAvailableSlots({
       dateISO,
       stylistId: stylistForSlots,
       durationMin,
       bookings: data.bookings,
       stylists,
-      serviceIds: [service.id],
+      serviceIds,
       services,
       slotStepMinutes,
       bufferMinutes,
@@ -188,7 +191,7 @@ export function BookingWizard() {
       hours,
       now,
     });
-  }, [service, dateISO, stylistForSlots, durationMin, data.bookings, stylists, services, slotStepMinutes, bufferMinutes, breaks, leave, hours, hydrated, now]);
+  }, [hasService, dateISO, stylistForSlots, durationMin, data.bookings, stylists, services, slotStepMinutes, bufferMinutes, breaks, leave, hours, hydrated, now, serviceIds]);
 
   /* Move focus to the step heading on step change (after first render). */
   const previousStep = useRef(step);
@@ -201,20 +204,27 @@ export function BookingWizard() {
 
   /* ------------------------------ Actions ------------------------------ */
 
-  const selectService = (id: string) => {
-    setServiceId(id);
-    const svc = services.find((s) => s.id === id);
-    // Recalculate everything that depends on the service.
-    setAddOnIds((prev) =>
-      prev.filter((aid) => {
-        const a = addOns.find((x) => x.id === aid);
-        return a && (a.appliesTo === "all" || (svc ? a.appliesTo.includes(svc.id) : false));
-      }),
-    );
-    if (stylistChoice !== "any" && svc && !svc.stylistIds.includes(stylistChoice)) {
-      setStylistChoice("any");
-    }
-    // Drop a slot that may no longer fit the new duration.
+  const toggleService = (id: string) => {
+    setServiceIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      // Prune add-ons that are no longer compatible with any selected service.
+      setAddOnIds((prevAddOns) =>
+        prevAddOns.filter((aid) => {
+          const a = addOns.find((x) => x.id === aid);
+          if (!a) return false;
+          if (a.appliesTo === "all") return true;
+          return (a.appliesTo as string[]).some((sid) => next.includes(sid));
+        }),
+      );
+      // Reset stylist if they cannot perform all selected services.
+      if (stylistChoice !== "any") {
+        const eligible = getEligibleStylists(next, stylists, services);
+        if (!eligible.some((s) => s.id === stylistChoice)) {
+          setStylistChoice("any");
+        }
+      }
+      return next;
+    });
     setTime("");
     setResolvedStylistId("");
   };
@@ -253,7 +263,7 @@ export function BookingWizard() {
   const goNext = () => {
     setFormError("");
     if (step === 0) {
-      if (!service) return setFormError("Choose a service to continue.");
+      if (!hasService) return setFormError("Choose at least one service to continue.");
     }
     if (step === 1) {
       if (stylistChoice !== "any" && !eligibleStylists.some((s) => s.id === stylistChoice)) {
@@ -285,7 +295,7 @@ export function BookingWizard() {
   };
 
   const confirm = () => {
-    if (submitting.current || !service || confirmed) return;
+    if (submitting.current || !hasService || confirmed) return;
     if (!validateDetails(customer)) {
       setStep(3);
       focusFirstError();
@@ -300,7 +310,7 @@ export function BookingWizard() {
     // Re-check every rule right before saving (stale selections, overlaps, hours, leave, breaks).
     const result = createBooking({
       customer: { name: customer.name, email: customer.email, phone: customer.phone },
-      serviceIds: [service.id],
+      serviceIds,
       addOnIds,
       stylistId: resolvedStylistId || stylistChoice,
       dateISO,
@@ -334,7 +344,7 @@ export function BookingWizard() {
   const restart = () => {
     setConfirmed(null);
     setStep(0);
-    setServiceId("");
+    setServiceIds([]);
     setAddOnIds([]);
     setStylistChoice("any");
     setDateISO("");
@@ -456,7 +466,7 @@ export function BookingWizard() {
                       <legend className="sr-only">Service</legend>
                       <div className="flex flex-col gap-3">
                         {services.map((s) => {
-                          const active = serviceId === s.id;
+                          const active = serviceIds.includes(s.id);
                           return (
                             <label
                               key={s.id}
@@ -466,11 +476,11 @@ export function BookingWizard() {
                               )}
                             >
                               <input
-                                type="radio"
+                                type="checkbox"
                                 name="service"
                                 value={s.id}
                                 checked={active}
-                                onChange={() => selectService(s.id)}
+                                onChange={() => toggleService(s.id)}
                                 className="mt-1.5 size-4 accent-[#211c19] sm:mt-0"
                               />
                               <span className="min-w-0 flex-1">
@@ -491,12 +501,12 @@ export function BookingWizard() {
                       </div>
                     </fieldset>
 
-                    {service && compatibleAddOns.length > 0 && (
+                    {hasService && compatibleAddOns.length > 0 && (
                       <fieldset className="mt-8">
                         <legend className="font-display text-2xl font-light text-ink">
                           Optional add-ons
                         </legend>
-                        <p className="mt-1 text-sm text-ink-soft">Only extras compatible with {service.name} are shown.</p>
+                        <p className="mt-1 text-sm text-ink-soft">Only extras compatible with the selected services are shown.</p>
                         <div className="mt-4 grid gap-3 sm:grid-cols-2">
                           {compatibleAddOns.map((a) => {
                             const active = addOnIds.includes(a.id);
@@ -535,14 +545,14 @@ export function BookingWizard() {
                 )}
 
                 {/* STEP 2 — STYLIST */}
-                {step === 1 && service && (
+                {step === 1 && hasService && (
                   <div>
                     <p className="eyebrow text-gold-ink">Step 2 of 5</p>
                     <h2 ref={headingRef} tabIndex={-1} className="mt-2 font-display text-[clamp(2rem,4vw,3rem)] font-light leading-none text-ink outline-none">
                       Choose a stylist.
                     </h2>
                     <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-soft">
-                      Only artists who offer {service.name} are shown.
+                      Only artists who offer every selected service are shown.
                     </p>
 
                     <fieldset className="mt-8">
@@ -614,7 +624,7 @@ export function BookingWizard() {
                 )}
 
                 {/* STEP 3 — DATE & TIME */}
-                {step === 2 && service && (
+                {step === 2 && hasService && (
                   <div>
                     <p className="eyebrow text-gold-ink">Step 3 of 5</p>
                     <h2 ref={headingRef} tabIndex={-1} className="mt-2 font-display text-[clamp(2rem,4vw,3rem)] font-light leading-none text-ink outline-none">
@@ -846,7 +856,7 @@ export function BookingWizard() {
                 )}
 
                 {/* STEP 5 — REVIEW */}
-                {step === 4 && service && (
+                {step === 4 && hasService && (
                   <div>
                     <p className="eyebrow text-gold-ink">Step 5 of 5</p>
                     <h2 ref={headingRef} tabIndex={-1} className="mt-2 font-display text-[clamp(2rem,4vw,3rem)] font-light leading-none text-ink outline-none">
@@ -858,9 +868,9 @@ export function BookingWizard() {
 
                     <dl className="mt-8 divide-y divide-line rounded-sm border border-line bg-surface">
                       <ReviewRow label="Service" onEdit={() => setStep(0)}>
-                        <span className="font-medium text-ink">{service.name}</span>
+                        <span className="font-medium text-ink">{selectedServices.map((s) => s.name).join(", ")}</span>
                         <span className="block text-sm text-ink-soft">
-                          {service.category} · {formatDuration(totalDuration([service.id], services, addOnIds, addOns))}
+                          {selectedServices.map((s) => s.category).join(", ")} · {formatDuration(durationMin)}
                         </span>
                         {chosenAddOns.length > 0 && (
                           <span className="mt-1 block text-sm text-ink-soft">
@@ -1004,7 +1014,7 @@ export function BookingWizard() {
                   <Button
                     onClick={goNext}
                     iconRight={<ArrowRight aria-hidden="true" className="size-4" />}
-                    disabled={step === 0 && !service}
+                    disabled={step === 0 && !hasService}
                   >
                     Continue
                   </Button>
@@ -1027,10 +1037,10 @@ export function BookingWizard() {
             <aside aria-label="Booking summary" className="lg:col-span-4">
               <div className="sticky top-24 rounded-sm border border-line bg-surface p-6 shadow-[var(--shadow-soft)]">
                 <p className="eyebrow text-[10px] text-gold-ink">Your visit</p>
-                {service ? (
+                {hasService ? (
                   <>
-                    <h3 className="mt-2 font-display text-[1.8rem] font-light leading-tight text-ink">{service.name}</h3>
-                    <p className="mt-1 text-sm text-ink-soft">{service.category}</p>
+                    <h3 className="mt-2 font-display text-[1.8rem] font-light leading-tight text-ink">{selectedServices.map((s) => s.name).join(", ")}</h3>
+                    <p className="mt-1 text-sm text-ink-soft">{selectedServices.map((s) => s.category).join(", ")}</p>
                   </>
                 ) : (
                   <p className="mt-2 text-sm italic text-ink-muted">No service chosen yet.</p>
@@ -1043,7 +1053,7 @@ export function BookingWizard() {
                   <div className="flex items-center justify-between gap-4">
                     <dt className="flex items-center gap-1.5 text-ink-muted"><User aria-hidden="true" className="size-3.5" /> Stylist</dt>
                     <dd className="text-right text-ink">
-                      {chosenStylist ? chosenStylist.name : stylistChoice === "any" && service ? "First available" : "—"}
+                      {chosenStylist ? chosenStylist.name : stylistChoice === "any" && hasService ? "First available" : "—"}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4">
