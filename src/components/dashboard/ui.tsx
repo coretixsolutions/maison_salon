@@ -46,7 +46,7 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("rounded-md border border-line bg-surface shadow-[var(--shadow-soft)]", className)}>
+    <section className={cn("min-w-0 rounded-md border border-line bg-surface shadow-[var(--shadow-soft)]", className)}>
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div>
